@@ -5,7 +5,7 @@
 window.FX = (() => {
   let layer = null;
   const live = new Set();
-  const DUR = { claw: 2800, ring: 2400, flip: 3000, save: 3200, poison: 3200, shield: 2800, scope: 2600, death: 3600, arrow: 3400 };
+  const DUR = { grave: 4200, shot: 2400, claw: 2800, ring: 2400, flip: 3000, save: 3200, poison: 3200, shield: 2800, scope: 2600, death: 3600, arrow: 3400 };
   const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.3C1.2 8.4 3.3 5 6.8 5c2 0 3.6 1.1 4.2 2.6C11.6 6.1 13.2 5 15.2 5c3.5 0 5.6 3.4 4.3 6.7C19.5 16.4 12 21 12 21z" fill="#FF8FB1"/></svg>';
   let tileOf = (id) => document.querySelector(`.stage .tile[data-speak="${CSS.escape(id)}"]`) || document.querySelector(`.tile[data-speak="${CSS.escape(id)}"]`);
   function ensure() {
@@ -26,12 +26,15 @@ window.FX = (() => {
       case 'shield': return '<svg class="fx-shield" viewBox="0 0 150 150"><path d="M75 12 L128 32 V72 C128 104 104 128 75 140 C46 128 22 104 22 72 V32 Z"/></svg>';
       case 'scope': return '<svg class="fx-scope" viewBox="0 0 120 120"><circle cx="60" cy="60" r="44"/><circle cx="60" cy="60" r="3"/><line x1="60" y1="4" x2="60" y2="28"/><line x1="60" y1="92" x2="60" y2="116"/><line x1="4" y1="60" x2="28" y2="60"/><line x1="92" y1="60" x2="116" y2="60"/></svg><span class="fx-flash"></span>';
       case 'death': return `<span class="fx-grey"></span><span class="fx-candle"></span>${o.src ? `<span class="fx-reveal"><img src="${esc(o.src)}" alt=""></span>` : ''}`;
+      case 'grave': return '<span class="fx-gglow"></span><span class="fx-gcandle"></span>';
+      case 'shot': return '<span class="fx-sring"></span><span class="fx-flash"></span>';
       case 'ring': return `<span class="fx-ring"></span>${[0, 1, 2].map((i) => `<i class="fx-heart h${i}">${HEART}</i>`).join('')}`;
       default: return '';
     }
   }
+  const chipOf = (id) => document.querySelector(`.dchip[data-speak="${CSS.escape(id)}"]`);
   function box(el, id) {
-    const t = tileOf(id);
+    const t = el.dataset.chip ? chipOf(id) : tileOf(id);
     if (!t) return false;
     const r = t.getBoundingClientRect();
     if (!r.width) return false;
@@ -61,6 +64,7 @@ window.FX = (() => {
         el.querySelectorAll('.fx-ghost [data-vslot], .fx-ghost .kick, .fx-ghost .tile-tools').forEach((x) => x.remove());
       } else {
         el.dataset.id = id;
+        if (o.chip) el.dataset.chip = '1'; // l'entrée du joueur au cimetière
         el.innerHTML = inner(kind, o);
         if (!box(el, id)) continue;
       }

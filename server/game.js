@@ -675,9 +675,10 @@ class Room {
         this.victim = victim;
         s.result.victim = victim;
         this.addLog(victim ? `Les loups choisissent ${this.name(victim)}.` : 'Les loups ne choisissent personne.', false);
-        // La sorcière doit connaître la victime.
+        // La sorcière doit connaître la victime — sauf si le Salvateur la protège : elle ne mourra pas,
+        // donc la Sorcière voit « personne n'est attaqué » et ne gaspille pas sa potion de vie.
         const next = this.queue.find((q) => q.type === 'sorciere');
-        if (next) next.victim = victim;
+        if (next) next.victim = victim && victim !== this.protected ? victim : null;
         break;
       }
       case 'sorciere': {

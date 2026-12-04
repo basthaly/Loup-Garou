@@ -192,8 +192,15 @@
   function stepKey(st) { return st ? `${st.type}:${st.round}:${st.deadline}` : null; }
   function send(ev, data, ok) {
     // On retient sa propre action de la nuit : l'étape peut se terminer avant qu'on reçoive sa confirmation (animations fx).
-    if (ev === 'act' && view && view.step && data) fxMine[`${view.room.night}|${view.room.day}|${view.step.type}|${view.step.round || 0}`] = data;
-    socket.emit(ev, data || {}, (r) => { if (!r || !r.ok) toast((r && r.error) || 'Erreur'); else if (ok) ok(r); });
+    // Sorcière et Salvateur : l'animation part dès que l'action est acceptée, sur la grille qu'on a sous les yeux.
+    let fxNow = null;
+    if (ev === 'act' && view && view.step && data) {
+      const st = view.step;
+      fxMine[`${view.room.night}|${view.room.day}|${st.type}|${st.round || 0}`] = data;
+      if (st.type === 'sorciere') fxNow = () => { if (data.save && st.victim) FX.play('save', { ids: [st.victim] }); if (data.kill) FX.play('poison', { ids: [data.kill] }); };
+      if (st.type === 'salvateur' && data.target) fxNow = () => FX.play('shield', { ids: [data.target] });
+    }
+    socket.emit(ev, data || {}, (r) => { if (!r || !r.ok) toast((r && r.error) || 'Erreur'); else { if (fxNow && window.FX) fxNow(); if (ok) ok(r); } });
   }
   let toastT;
   function toast(msg, info) {
@@ -327,7 +334,6 @@
     // Le panneau garde sa position de défilement d'un rendu à l'autre (sinon il remonte à chaque changement).
     const keep = [...$app.querySelectorAll('.drawer')].map((d) => [d.classList.contains('sheet'), d.scrollTop]);
     const opened = [...$app.querySelectorAll('details[open]')].map((d) => d.querySelector('summary').textContent);
-    fxSnap = fxSnapshot();
     $app.innerHTML = view.room.phase === 'lobby' ? lobbyHTML() : gameHTML();
     for (const [sheet, top] of keep) {
       const d = $app.querySelector(sheet ? '.drawer.sheet' : '.drawer:not(.sheet)');
@@ -344,18 +350,8 @@
   // Petites animations sur les vignettes, déclenchées par ce que CE joueur vient d'apprendre (fx.js).
   // Au premier rendu (arrivée ou reconnexion), on note seulement l'état, sans rejouer ce qui est déjà passé.
   const fxDone = new Set();
-  let fxPrimed = false, fxAlive = null, fxLovers = '', fxPrev = null, fxSnap = {};
+  let fxPrimed = false, fxAlive = null, fxLovers = '', fxPrev = null;
   const fxMine = {};
-  // Avant chaque rendu : la place et l'apparence de chaque vignette (un joueur qui meurt part au cimetière,
-  // on rejoue alors l'animation sur un « fantôme » de sa vignette, à l'endroit où elle était).
-  function fxSnapshot() {
-    const out = {};
-    $app.querySelectorAll('.stage .tile[data-speak]').forEach((t) => {
-      const r = t.getBoundingClientRect();
-      if (r.width) out[t.dataset.speak] = { rect: { left: r.left, top: r.top, width: r.width, height: r.height }, html: t.outerHTML, radius: getComputedStyle(t).borderRadius };
-    });
-    return out;
-  }
   function fxCheck() {
     if (!window.FX || !view || view.room.phase === 'lobby') { fxAlive = null; fxLovers = ''; fxPrev = null; return; }
     const st = view.step, me = view.me, n = `${view.room.night}|${view.room.day}`;
@@ -376,19 +372,13 @@
     if (fxPrev && (!cur || cur.key !== fxPrev.key)) {
       const pv = fxPrev, k = `${pv.key}|end`, sent = fxMine[pv.key] || {};
       const mine = pv.myInput !== undefined && pv.myInput !== null ? pv.myInput : (pv.type === 'sorciere' ? (sent.save || sent.kill ? sent : null) : sent.target || null);
-      if (pv.type === 'loups' && pv.isActor && (pv.agreed || mine)) play(k, () => FX.play('claw', { ids: [pv.agreed || mine], ghosts: fxSnap }));
-      if (pv.type === 'sorciere' && pv.isActor && mine) play(k, () => {
-        if (mine.save && pv.victim) FX.play('save', { ids: [pv.victim], ghosts: fxSnap });
-        if (mine.kill) FX.play('poison', { ids: [mine.kill], ghosts: fxSnap }); // déjà parti au cimetière si le jour se lève : on joue sur son fantôme
-      });
-      if (pv.type === 'salvateur' && pv.isActor && mine) play(k, () => FX.play('shield', { ids: [mine], ghosts: fxSnap }));
+      if (pv.type === 'loups' && pv.isActor && (pv.agreed || mine)) play(k, () => FX.play('claw', { ids: [pv.agreed || mine] }));
+      // (Sorcière et Salvateur : joués dès l'envoi de leur action, voir send.)
     }
-    // Morts (vu par tous) : au lever du jour, la vignette pâlit, la carte apparaît, une bougie s'allume ; tir du Chasseur : viseur et éclair.
+    // Morts (vu par tous) : le joueur part au cimetière ; sa place y est marquée d'une bougie (au matin) ou d'un éclair (tir du Chasseur).
     if (newlyDead.length) {
-      const ghosts = {};
-      for (const id of newlyDead) if (fxSnap[id]) ghosts[id] = fxSnap[id];
-      if (cur && cur.type === 'dawn') play(`${n}|dawn|${newlyDead.join(',')}`, () => newlyDead.forEach((id) => { const p = P(id); FX.play('death', { ids: [id], src: src(p && p.role), ghosts }); }));
-      else if ((cur && cur.type === 'hunter') || (fxPrev && fxPrev.type === 'hunter')) play(`${n}|hunter|${newlyDead.join(',')}`, () => FX.play('scope', { ids: newlyDead, ghosts }));
+      if (cur && cur.type === 'dawn') play(`${n}|dawn|${newlyDead.join(',')}`, () => FX.play('grave', { ids: newlyDead, chip: true }));
+      else if ((cur && cur.type === 'hunter') || (fxPrev && fxPrev.type === 'hunter')) play(`${n}|hunter|${newlyDead.join(',')}`, () => FX.play('shot', { ids: newlyDead, chip: true }));
     }
     // Cupidon et les amoureux : les cœurs, la première fois que le couple est connu.
     if (lovers.length >= 2 && lovers.join(',') !== fxLovers) {
@@ -1152,13 +1142,15 @@
     const table = isON() && view.center && view.center.cards && view.center.cards.length ? tableCenterHTML() : '';
     // Nuit (Thiercelieux) : le rôle réveillé et son équipe au-dessus du village.
     const nightStep = st && !st.resolved && r.phase === 'night' && !isON() && !DAY_STEPS.includes(st.type) && st.type !== 'sorciere';
+    // Les caméras gardent toujours le même ordre pour tout le monde (on peut se montrer du doigt) :
+    // le rôle réveillé a juste un bandeau au-dessus, et son équipe est entourée sur place.
     if (nightStep && st.isActor) {
       const team = teamOf2(st).filter((id) => list.some((p) => p.id === id));
-      const teamTiles = team.map((id) => build(P(id))).join('');
-      const rest = list.filter((p) => !team.includes(p.id));
-      return `${activePanelHTML(st, team, teamTiles)}
-        <div class="village-label"><b>Le village</b>${pickMode(st) ? '' : '<span>Il dort</span>'}</div>
-        <div class="${gridCls}">${rest.map(build).join('')}</div>`;
+      const mates = team.filter((id) => id !== me.id);
+      const kind = st.type === 'loups' ? 'wolf' : st.type === 'soeurs' ? 'pair' : st.type === 'amoureux' ? 'love' : 'solo';
+      const buildT = (p) => (mates.includes(p.id) ? build(p).replace('class="tile ', `class="tile teammate tm-${kind} `) : build(p));
+      return `${activePanelHTML(st, team, '')}
+        <div class="${gridCls}">${list.map(buildT).join('')}</div>`;
     }
     if (nightStep && !st.isActor && me.alive && !me.isMJ && !me.seesAll) {
       return `<div class="${gridCls}">${list.map(build).join('')}</div>`;
@@ -1183,13 +1175,13 @@
     if (st.type === 'loups') {
       kind = 'wolf';
       title = n > 1 ? `Ta meute · ${n} loups` : 'Tu chasses seul';
-      sub = n > 1 ? `Vous vous voyez et vous entendez.${pf ? ' Attention à la petite fille…' : ''}` : (pf ? 'Attention à la petite fille…' : 'Personne d\'autre n\'est réveillé.');
+      sub = n > 1 ? `Vos vignettes sont entourées de rouge. Vous vous voyez et vous entendez.${pf ? ' Attention à la petite fille…' : ''}` : (pf ? 'Attention à la petite fille…' : 'Personne d\'autre n\'est réveillé.');
     } else if (st.type === 'soeurs') { kind = 'pair'; title = n > 1 ? 'Tes sœurs' : 'Tu es seule'; sub = n > 1 ? 'Vous seules vous voyez et vous entendez.' : 'Ta sœur n\'est plus là.'; }
     else if (st.type === 'amoureux') { kind = 'love'; title = 'Ton amour'; sub = 'Vous seuls vous voyez et vous entendez.'; }
     else { title = 'Ton tour'; sub = 'Seul(e) réveillé(e)'; aside = knowAsideHTML(st); }
     return `<section class="active-panel ${kind}" aria-label="${esc(title)}">
       <div class="ap-head"><span class="ap-icon">${icon(STEP_ICON[st.type] || 'moon', 18)}</span><span><b>${esc(title)}</b><small>${esc(sub)}</small></span></div>
-      <div class="ap-body"><div class="team-grid" style="--n:${n}">${teamTiles}</div>${aside}</div></section>`;
+      ${teamTiles || aside ? `<div class="ap-body">${teamTiles ? `<div class="team-grid" style="--n:${n}">${teamTiles}</div>` : ''}${aside}</div>` : ''}</section>`;
   }
 
   // À côté de ma vignette : ce que je sais déjà (visions, charmés, flair…), ou les cartes du Voleur.
@@ -1254,7 +1246,7 @@
     if (p.isMJ) return {};
     if (p.id === st.victim) {
       const tools = st.potions.life ? `<div class="tile-tools big-tools"><button class="potion life ${ui.save ? 'on' : ''}" data-act="save" aria-pressed="${ui.save}" aria-label="${ui.save ? 'Annuler la potion de vie' : 'Sauver ' + esc(p.name)}">${potionImg('vie')} ${ui.save ? 'Sauvé' : 'Sauver'}</button></div>` : '';
-      return { danger: true, big: true, tools, saved: ui.save };
+      return { danger: true, tools, saved: ui.save }; // même taille et même place que les autres : l'ordre des caméras ne bouge pas
     }
     if (!st.potions.death || p.id === me.id) return {};
     const on = ui.kill === p.id;

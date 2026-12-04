@@ -122,6 +122,11 @@ a { color: var(--accent); }
 .tile.me { border-color: var(--accent); }
 .tile.asleep { background: var(--tile-sleep); border-color: var(--border); }
 .tile.wolfmate { border-color: #7A4A3D; }
+/* Équipe réveillée avec moi, entourée sur place dans la grille (l'ordre des caméras ne change jamais) */
+.tile.teammate { border-width: 3px; }
+.tile.tm-wolf { border-color: #C2483D; box-shadow: 0 0 0 1px rgba(194,72,61,.35), 0 0 22px rgba(194,72,61,.25); }
+.tile.tm-pair { border-color: #8A63C9; box-shadow: 0 0 22px rgba(138,99,201,.25); }
+.tile.tm-love { border-color: #E07A8C; box-shadow: 0 0 22px rgba(224,122,140,.25); }
 .tile.targeted { border-color: var(--wolf); }
 .sleep { display: flex; flex-direction: column; align-items: center; gap: 4px; color: #6E7591; font-size: 12px; font-weight: 600; }
 .vslot { position: absolute; inset: 0; display: none; }
@@ -723,6 +728,10 @@ body.calm .rv-card.flip .rv-face, body.calm .rv-card.flip .rv-back { animation: 
 .tile-tools.big-tools { left: auto; top: auto; right: 14px; bottom: 14px; transform: none; }
 .tile-tools.big-tools button.potion { min-height: 56px; padding: 0 20px 0 10px; font-size: 17px; }
 .tile-tools.big-tools .potion-img { width: 30px; }
+/* La victime garde la taille des autres vignettes : bouton « Sauver » plus compact */
+.tile:not(.big) .tile-tools.big-tools { right: 10px; bottom: 10px; }
+.tile:not(.big) .tile-tools.big-tools button.potion { min-height: 40px; padding: 0 14px 0 8px; font-size: 14px; }
+.tile:not(.big) .tile-tools.big-tools .potion-img { width: 22px; }
 .tile.has-tools:not(.big) .tile-tools { left: auto; right: 8px; top: 8px; transform: none; }
 .tile.has-tools:not(.big) .tr { top: 56px; }
 .tile.has-tools:not(.big) button.potion { min-height: 40px; padding: 0 12px 0 6px; font-size: 14px; }
@@ -1409,3 +1418,10 @@ body.calm #sky[data-amb="noiseuse"] .sk-sat { animation: none; }
 @keyframes ab-insomw { 0%, 100% { fill: #EAF3FF; } 44% { fill: #FFCB6B; } 48% { fill: #F4F8FF; } }
 body.calm #sky[data-amb="double"] .sk-twin, body.calm #sky[data-amb="soulard"] .sk-moon, body.calm #sky[data-amb="soulard"] .sk-stars,
 body.calm #sky[data-amb="soulard"] .sk-vd, body.calm #sky[data-amb="soulard"] .sk-vn, body.calm #sky[data-amb="soulard"] .sk-vl, body.calm #sky[data-amb="insomniaque"] .sk-win.insom .sk-glow, body.calm #sky[data-amb="insomniaque"] .sk-win.insom rect:last-child { animation: none; }
+/* Cimetière : à l'arrivée d'un mort, sa place s'éclaire et une bougie s'allume (au matin) ; éclair et cercle rouge (tir du Chasseur) */
+.fx-grave-box, .fx-shot-box { overflow: visible; }
+.fx-gglow { position: absolute; inset: -3px; border-radius: inherit; box-shadow: 0 0 0 2px rgba(255,203,107,.8), 0 0 24px rgba(255,180,80,.45); animation: fx-fade2 4.2s ease forwards; }
+.fx-gcandle { position: absolute; left: -4px; top: -18px; width: 8px; height: 16px; border-radius: 2px; background: #EDE3CC; opacity: 0; animation: fx-gcandle 4.2s ease forwards; }
+.fx-gcandle::before { content: ''; position: absolute; left: 50%; top: -12px; width: 8px; height: 12px; margin-left: -4px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: radial-gradient(circle at 50% 70%, #FFF1B0, #FFB43A 60%, rgba(255,140,40,0)); animation: fx-flame .5s ease-in-out infinite alternate; }
+@keyframes fx-gcandle { 0% { opacity: 0; transform: translateY(6px); } 15%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.fx-sring { position: absolute; inset: -3px; border-radius: inherit; box-shadow: 0 0 0 2px #FF6B4A, 0 0 24px rgba(255,107,74,.5); animation: fx-fade2 2.4s ease forwards; }
