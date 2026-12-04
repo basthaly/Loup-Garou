@@ -140,7 +140,7 @@ window.LGMedia = (() => {
     try { m.src.disconnect(); } catch (e) { /* déjà déconnectée */ }
     meters.delete(id);
   }
-  // Garde-fou : le son normal d'un joueur déformé reste coupé, même si le transport vidéo
+  // Garde-fou (tourne même onglet caché : le son, lui, continue) : le son normal d'un joueur déformé reste coupé, même si le transport vidéo
   // recrée ou réactive son élément audio (micro allumé en cours de route, reconnexion…).
   let tick = 0;
   setInterval(() => {
@@ -155,9 +155,14 @@ window.LGMedia = (() => {
   }, 100);
   // Temps de parole du jour (ms), par joueur : remis à zéro chaque matin par l'interface.
   const talk = new Map();
+  let lastMeter = Date.now();
   setInterval(() => {
     if (!view) return;
     const now = Date.now();
+    // Onglet caché : le navigateur espace les tours (jusqu'à 1 s) ; on compte le temps réel écoulé
+    // et on ne touche pas à l'affichage, qu'on ne voit pas.
+    const dt = Math.min(1500, now - lastMeter); lastMeter = now;
+    const hidden = document.hidden;
     for (const [id, m] of meters) {
       if (m.track.readyState === 'ended') { unmeter(id); continue; }
       m.an.getByteTimeDomainData(m.data);
@@ -169,7 +174,8 @@ window.LGMedia = (() => {
       if (allowed && rms > 0.03) m.until = now + 350;
       const on = now < m.until;
       const lvl = on ? Math.min(1, rms * 7) : 0;
-      if (on && view.room && view.room.phase === 'day') talk.set(id, (talk.get(id) || 0) + 90);
+      if (on && view.room && view.room.phase === 'day') talk.set(id, (talk.get(id) || 0) + dt);
+      if (hidden) continue;
       document.querySelectorAll(`[data-speak="${id}"]`).forEach((el) => {
         el.classList.toggle('speaking', on);
         el.style.setProperty('--lvl', lvl.toFixed(2));

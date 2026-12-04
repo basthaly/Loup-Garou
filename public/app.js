@@ -234,9 +234,10 @@
   const zone = (ic, title, body, cls = '', right = '') =>
     `<section class="zone ${cls}"><h2 class="zh"><span class="zn">${icon(ic, 14)}</span>${title}${right ? `<span class="zh-r">${right}</span>` : ''}</h2><div class="zb">${body}</div></section>`;
 
-  setInterval(() => {
-    document.querySelectorAll('[data-deadline]').forEach((el) => { el.textContent = fmt(+el.dataset.deadline - Date.now() - offset); });
-  }, 250);
+  // Chronos : rien à recalculer onglet caché ; remis à l'heure dès qu'on revient.
+  const tickDeadlines = () => document.querySelectorAll('[data-deadline]').forEach((el) => { el.textContent = fmt(+el.dataset.deadline - Date.now() - offset); });
+  setInterval(() => { if (!document.hidden) tickDeadlines(); }, 250);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tickDeadlines(); });
 
   // ---------- Rendu ----------
   // Une liste déroulante ouverte se refermerait au moindre rendu : on attend qu'elle soit refermée.
@@ -293,6 +294,7 @@
     if (!view || !Media.talk) return;
     const dayKey = `${view.room.code}:${view.room.day}`;
     if (dayKey !== talkDay) { talkDay = dayKey; Media.talk.clear(); }
+    if (document.hidden) return;
     const bars = document.querySelectorAll('.talk[data-talk]');
     if (!bars.length) return;
     const max = Math.max(1, ...Media.talk.values());

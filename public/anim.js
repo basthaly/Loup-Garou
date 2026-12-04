@@ -43,7 +43,7 @@
     Sky.amb(st.theme === 'night' ? st.amb : '');
   }
   // Ralenti : on règle la vitesse de toutes les animations et transitions en cours (elles naissent à chaque changement).
-  setInterval(() => { for (const a of document.getAnimations()) if (a.playbackRate !== st.speed) a.playbackRate = st.speed; }, 120);
+  setInterval(() => { if (document.hidden) return; for (const a of document.getAnimations()) if (a.playbackRate !== st.speed) a.playbackRate = st.speed; }, 120);
 
   let loopT = null, tourT = null;
   function setLoop() {

@@ -71,6 +71,7 @@
   // Les sons brefs (grillons, gouttes, hibou) restent lisibles : on garde le pic un instant.
   const hold = {};
   setInterval(() => {
+    if (document.hidden) return;
     for (const k of Object.keys(M.SOURCES)) {
       const now = M.levelDb(k);
       hold[k] = Math.max(Number.isFinite(now) ? now : -120, (hold[k] ?? -120) - 0.8);
