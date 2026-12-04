@@ -152,7 +152,7 @@
   socket.on('connect', () => {
     clearTimeout(lostTimer);
     const s = saved();
-    if (s) socket.emit('resume', s, (r) => { if (!r.ok) { sessionStorage.removeItem('lg'); setView(null); toast(r.error); } else if (r.notice) toast(r.notice, true); });
+    if (s) socket.emit('resume', s, (r) => { if (!r.ok) { sessionStorage.removeItem('lg'); setView(null); toast(r.error); } else { Media.reconnected(); if (r.notice) toast(r.notice, true); } });
     else {
       render();
       if (home.step === 'join' && home.code && !home.info) lookup(home.code);

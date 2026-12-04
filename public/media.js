@@ -652,5 +652,12 @@ window.LGMedia = (() => {
     return { init, sync, applyLocal, close, hasVideo };
   }
 
-  return { init, enable, toggle, update, mount, visible, local, devices, refreshDevices, selected, choose, talk };
+  // Après une coupure (mise à jour du site) : le serveur a oublié que la caméra et le micro sont allumés,
+  // on le lui redit, et le transport vidéo se remet à jour (nouvelle connexion des autres joueurs).
+  function reconnected() {
+    publish();
+    if (view && transport) { transport.sync(); transport.applyLocal(); }
+  }
+
+  return { init, enable, toggle, update, mount, visible, local, devices, refreshDevices, selected, choose, talk, reconnected };
 })();
