@@ -81,6 +81,11 @@
   // Cartes : miniature 220 × 330 (≈ 10 Ko) partout, image complète seulement pour la grande carte de la révélation.
   // ?v= : la version du site, pour que le navigateur les garde en cache jusqu'à la prochaine mise à jour.
   const ASSET_V = (document.querySelector('meta[name="asset-v"]') || {}).content || 'dev';
+  // Miniature de carte introuvable : on retombe sur l'image complète (écouteur global : pas de onerror en ligne, la CSP l'interdit).
+  document.addEventListener('error', (e) => {
+    const t = e.target;
+    if (t && t.tagName === 'IMG' && !t.dataset.fb && t.src.includes('/cards/s/')) { t.dataset.fb = '1'; t.src = t.src.replace('/cards/s/', '/cards/'); }
+  }, true);
   const BIG_CARD = /\brv-(face|back)\b/;
   const cardSrc = (role, big) => {
     if (!role) return '/img/carte-dos.svg';
@@ -92,7 +97,7 @@
   const cardImg = (role, cls = '', alt = '') => {
     const big = BIG_CARD.test(cls);
     // Miniature absente (carte ajoutée sans sa miniature) : on retombe sur l'image complète.
-    return `<img class="card-img ${cls}" src="${cardSrc(role, big)}" alt="${alt ? esc(alt) : ''}" draggable="false"${LAZY_CARD.test(cls) ? ' loading="lazy" decoding="async"' : ''}${big ? '' : ' onerror="this.onerror=null;this.src=this.src.replace(\'/cards/s/\',\'/cards/\')"'}>`;
+    return `<img class="card-img ${cls}" src="${cardSrc(role, big)}" alt="${alt ? esc(alt) : ''}" draggable="false"${LAZY_CARD.test(cls) ? ' loading="lazy" decoding="async"' : ''}>`;
   };
   // Précharge les cartes de la partie (miniatures) et la grande carte de son rôle, avant qu'on en ait besoin.
   const warmed = new Set();

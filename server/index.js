@@ -18,6 +18,43 @@ const PORT = parseInt(process.env.PORT || '3000', 10);
 const HOST = process.env.HOST || '0.0.0.0';
 const USE_HTTPS = process.env.HTTPS === '1';
 const app = express();
+
+// ---------- En-têtes de sécurité ----------
+// CSP : seuls les scripts du site s'exécutent (aucun script en ligne, aucun gestionnaire onerror="…"),
+// ce qui neutralise un éventuel oubli d'échappement d'un pseudo. Les styles en ligne restent permis
+// (le rendu en pose sur les vignettes). Vidéo : LiveKit (wss) et flux de caméra (blob:, mediastream:).
+const LK_SRC = (() => {
+  try { const u = new URL(process.env.LIVEKIT_URL || ''); const h = u.host; return [`ws://${h}`, `wss://${h}`, `http://${h}`, `https://${h}`]; } catch (e) { return []; }
+})();
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "media-src 'self' blob: mediastream:",
+  `connect-src 'self' ${LK_SRC.join(' ')}`.trim(),
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'"
+].join('; ');
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set({
+    'Content-Security-Policy': CSP,
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    // Caméra et micro pour ce site seulement ; le reste coupé.
+    'Permissions-Policy': 'camera=(self), microphone=(self), display-capture=(), geolocation=(), payment=(), usb=(), serial=()'
+  });
+  // HTTPS obligatoire (seulement quand on y est déjà : derrière Caddy). Durée courte pour commencer.
+  if (req.secure || req.get('x-forwarded-proto') === 'https') res.set('Strict-Transport-Security', 'max-age=86400');
+  next();
+});
 const server = USE_HTTPS ? https.createServer(loadCert(), app) : http.createServer(app);
 // Messages compressés au-delà de 2 Ko (l'état de la partie envoyé à chaque joueur).
 const io = new Server(server, { perMessageDeflate: { threshold: 2048 } });

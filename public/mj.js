@@ -35,7 +35,11 @@
   };
   const icon = (k, s = 18) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k] || ''}</svg>`;
   const ASSET_V = (document.querySelector('meta[name="asset-v"]') || {}).content || 'dev';
-  const card = (role, cls = 'mj-card') => `<img class="${cls}" src="${role ? `/cards/s/${role}.webp?v=${ASSET_V}` : '/img/carte-dos.svg'}" alt="" decoding="async" loading="lazy" onerror="this.onerror=null;this.src=this.src.replace('/cards/s/','/cards/')">`;
+  document.addEventListener('error', (e) => {
+    const t = e.target;
+    if (t && t.tagName === 'IMG' && !t.dataset.fb && t.src.includes('/cards/s/')) { t.dataset.fb = '1'; t.src = t.src.replace('/cards/s/', '/cards/'); }
+  }, true);
+  const card = (role, cls = 'mj-card') => `<img class="${cls}" src="${role ? `/cards/s/${role}.webp?v=${ASSET_V}` : '/img/carte-dos.svg'}" alt="" decoding="async" loading="lazy">`;
   const rn = (role) => (R[role] && R[role].name) || role || '?';
   const team = (role) => (R[role] && R[role].team) || 'village';
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
