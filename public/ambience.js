@@ -76,17 +76,18 @@ window.LGAmbience = (() => {
   }
 
   function build() {
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // Mode « lecture » : un tampon plus grand. L'ambiance n'a pas besoin d'être instantanée, et le son ne craque
+    // plus quand l'ordinateur est occupé (lancement de la partie, vidéos, animations).
+    const AC = window.AudioContext || window.webkitAudioContext;
+    try { ctx = new AC({ latencyHint: 'playback' }); } catch (e) { ctx = new AC(); }
     master = ctx.createGain();
     master.gain.value = 0;
     master.connect(ctx.destination);
     // Une tranche par source, puis la sortie, puis le volume du joueur.
-    buses = {}; analysers = {};
+    buses = {}; analysers = null;
     buses.out = ctx.createGain(); buses.out.connect(master);
     for (const k of Object.keys(SOURCES)) {
       if (k !== 'out') { buses[k] = ctx.createGain(); buses[k].gain.value = 0; buses[k].connect(buses.out); }
-      analysers[k] = ctx.createAnalyser(); analysers[k].fftSize = 2048;
-      buses[k].connect(analysers[k]);
     }
 
     // Nappe : 4 voix légèrement désaccordées, filtrées, qui respirent lentement.
@@ -129,7 +130,7 @@ window.LGAmbience = (() => {
 
     // Réverbération partagée (instruments, loup, cloche…) : une salle de pierre, générée.
     const verb = ctx.createConvolver();
-    const len = Math.floor(ctx.sampleRate * 3.2);
+    const len = Math.floor(ctx.sampleRate * 2.2);
     const ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
     verb.buffer = ir;
@@ -435,9 +436,18 @@ window.LGAmbience = (() => {
   }
 
   // Appelé à chaque rendu : joue pendant la partie, se tait au salon et sur l'accueil.
+  let buildT = null, lastNight = true;
   function update(phase, isNight) {
     wanted = ['setup', 'night', 'day', 'end'].includes(phase);
-    if (wanted && !ctx && prefs.on) { try { build(); schedule(); } catch (e) { return; } }
+    if (wanted && !ctx && prefs.on && !buildT) {
+      // Pas pendant le pic du lancement (rendu de la partie, vidéos qui se reconnectent) : un peu après.
+      buildT = setTimeout(() => {
+        buildT = null;
+        if (!wanted || ctx || !prefs.on) return;
+        try { build(); schedule(); setMood(lastNight ? 'night' : 'day'); apply(); } catch (e) { /* pas d'audio */ }
+      }, 1500);
+    }
+    lastNight = isNight;
     if (!ctx) return;
     if (ctx.state === 'suspended' && level() > 0) ctx.resume().catch(() => {});
     setMood(isNight ? 'night' : 'day');
@@ -474,7 +484,12 @@ window.LGAmbience = (() => {
   function stop() { wanted = false; apply(true); }
   function saveMix() { try { localStorage.setItem(MIX_KEY, JSON.stringify(mix)); } catch (e) { /* stockage indisponible */ } }
   function levelDb(k) {
-    if (!analysers) return -Infinity;
+    if (!ctx || !buses) return -Infinity;
+    // Vu-mètres de la page /audio : les analyseurs ne sont créés qu'ici, à la demande (inutiles pendant la partie).
+    if (!analysers) {
+      analysers = {};
+      for (const key of Object.keys(buses)) { analysers[key] = ctx.createAnalyser(); analysers[key].fftSize = 2048; buses[key].connect(analysers[key]); }
+    }
     const a = analysers[k], d = new Float32Array(a.fftSize);
     a.getFloatTimeDomainData(d);
     let sum = 0; for (const x of d) sum += x * x;

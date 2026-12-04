@@ -113,7 +113,8 @@ window.LGMedia = (() => {
   const meters = new Map(); // id joueur -> { track, src, an, data, until }
   let mctx = null;
   function meterCtx() {
-    try { mctx = mctx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+    // Mode « lecture » : tampon plus grand, pas de craquements quand l'ordinateur est occupé.
+    try { if (!mctx) { const AC = window.AudioContext || window.webkitAudioContext; try { mctx = new AC({ latencyHint: 'playback' }); } catch (e) { mctx = new AC(); } } } catch (e) { return null; }
     if (mctx.state === 'suspended') mctx.resume().catch(() => {});
     return mctx;
   }
