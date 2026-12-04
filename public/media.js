@@ -219,7 +219,7 @@ window.LGMedia = (() => {
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 850; lp.Q.value = 1.5;
       const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 120;
       low.out.connect(hp).connect(lp);
-      // 3. Brouillée : une part d'effet robot qui ondule, et un léger souffle.
+      // 3. Brouillée : une part d'effet robot qui ondule.
       const ring = ctx.createGain(); ring.gain.value = 0;
       const osc = ctx.createOscillator(); osc.frequency.value = 23;
       const wob = ctx.createOscillator(); wob.frequency.value = 0.4;
@@ -229,23 +229,21 @@ window.LGMedia = (() => {
       const dry = ctx.createGain(); dry.gain.value = 0.55;
       const wet = ctx.createGain(); wet.gain.value = 0.6;
       lp.connect(dry); lp.connect(ring).connect(wet);
-      const noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-      const nd = noiseBuf.getChannelData(0);
-      let last = 0;
-      for (let i = 0; i < nd.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; nd[i] = last * 3.5; }
-      const noise = ctx.createBufferSource(); noise.buffer = noiseBuf; noise.loop = true;
-      const ng = ctx.createGain(); ng.gain.value = 0.05;
-      noise.connect(ng);
-      // 4. Faible : on entend de loin.
-      const out = ctx.createGain(); out.gain.value = 0.22;
-      dry.connect(out); wet.connect(out); ng.connect(out);
+      // (Plus de souffle ajouté : c'était un grésillement.)
+      // 4. Faible : on entend de loin. Montée douce du volume, pour éviter tout claquement au démarrage.
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0, ctx.currentTime);
+      out.gain.linearRampToValueAtTime(0.22, ctx.currentTime + 0.6);
+      dry.connect(out); wet.connect(out);
       out.connect(ctx.destination);
-      osc.start(); wob.start(); noise.start();
-      return { src, osc, wob, out, extra: [...low.srcs, noise] };
+      osc.start(); wob.start();
+      return { src, osc, wob, out, ctx, extra: [...low.srcs] };
     } catch (e) { return null; }
   }
   function stopChain(d) {
-    try { d.osc.stop(); d.wob.stop(); (d.extra || []).forEach((n) => n.stop()); d.src.disconnect(); d.out.disconnect(); } catch (e) { /* déjà arrêté */ }
+    // Descente douce avant l'arrêt (pas de claquement).
+    try { const t = d.ctx.currentTime; d.out.gain.cancelScheduledValues(t); d.out.gain.setValueAtTime(d.out.gain.value, t); d.out.gain.linearRampToValueAtTime(0, t + 0.25); } catch (e) { /* */ }
+    setTimeout(() => { try { d.osc.stop(); d.wob.stop(); (d.extra || []).forEach((n) => n.stop()); d.src.disconnect(); d.out.disconnect(); } catch (e) { /* déjà arrêté */ } }, 300);
   }
   function distortSync() {
     if (!view) { for (const [id, d] of distorted) { stopChain(d); distorted.delete(id); } return; }
