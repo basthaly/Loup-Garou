@@ -463,6 +463,7 @@ Vérifie les règles (vidéo de nuit, Chasseur, Ancien, exclusion, reconnexion, 
 | `HTTPS` | `1` = HTTPS avec certificat auto-signé (réseau local) | désactivé |
 | `MIN_PLAYERS` | Nombre minimum de joueurs | `3` |
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Active la vidéo via LiveKit | maillage direct |
+| `ALLOWED_ORIGINS` | Sites autorisés à ouvrir une connexion temps réel, séparés par des virgules (en plus de l'adresse du site elle-même) | `https://217-182-145-59.sslip.io` |
 | `ICE_SERVERS` | Serveurs STUN/TURN (JSON) pour le maillage direct | STUN Google |
 
 ### Tester LiveKit en local (facultatif, avec Docker Desktop)

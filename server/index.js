@@ -57,7 +57,29 @@ app.use((req, res, next) => {
 });
 const server = USE_HTTPS ? https.createServer(loadCert(), app) : http.createServer(app);
 // Messages compressés au-delà de 2 Ko (l'état de la partie envoyé à chaque joueur).
-const io = new Server(server, { perMessageDeflate: { threshold: 2048 } });
+// Connexions temps réel : seulement depuis le site lui-même. Un navigateur envoie toujours l'en-tête
+// Origin pour une requête venue d'un autre site : s'il ne correspond pas à l'adresse demandée
+// (ou à ALLOWED_ORIGINS, liste séparée par des virgules), la connexion est refusée. Sans Origin
+// (requête du site lui-même, ou client hors navigateur), on laisse passer.
+const EXTRA_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://217-182-145-59.sslip.io').split(',').map((s) => s.trim()).filter(Boolean);
+function originOk(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  if (EXTRA_ORIGINS.includes(origin)) return true;
+  try {
+    const o = new URL(origin);
+    const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+    return o.host === host;
+  } catch (e) { return false; }
+}
+const io = new Server(server, {
+  perMessageDeflate: { threshold: 2048 },
+  allowRequest: (req, cb) => {
+    const ok = originOk(req);
+    if (!ok) console.warn(`  connexion refusée (origine ${req.headers.origin})`);
+    cb(null, ok);
+  }
+});
 
 // Serveurs STUN/TURN transmis aux navigateurs (ICE_SERVERS = JSON pour ajouter un TURN).
 let ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }];
