@@ -83,13 +83,13 @@ function loadCert() {
 // au lieu de garder l'ancienne version en cache après un ./update.sh.
 const BUILD = Date.now().toString(36);
 const PAGE = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8')
-  .replace(/(src|href)="\/(app\.js|sky\.js|fx\.js|media\.js|ambience\.js|style\.css)"/g, `$1="/$2?v=${BUILD}"`)
+  .replace(/(src|href)="\/(app\.js|ask\.js|morph\.js|sky\.js|fx\.js|media\.js|ambience\.js|style\.css)"/g, `$1="/$2?v=${BUILD}"`)
   .replace('<meta name="asset-v" content="dev">', `<meta name="asset-v" content="${BUILD}">`);
 const sendPage = (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('html').send(PAGE); };
 app.get(['/', '/index.html'], sendPage);
 // Page cachée « MJ » : l'assistant du meneur pour une vraie partie autour d'une table.
 const MJ_PAGE = fs.readFileSync(path.join(__dirname, '..', 'public', 'mj.html'), 'utf8')
-  .replace(/(src|href)="\/(mj\.js|mj\.css|style\.css)"/g, `$1="/$2?v=${BUILD}"`)
+  .replace(/(src|href)="\/(mj\.js|ask\.js|mj\.css|style\.css)"/g, `$1="/$2?v=${BUILD}"`)
   .replace('<meta name="asset-v" content="dev">', `<meta name="asset-v" content="${BUILD}">`);
 app.get(['/mj', '/mj.html'], (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('html').send(MJ_PAGE); });
 // Page cachée « animations » : le ciel en grand, sans joueurs, pour régler et noter les animations.

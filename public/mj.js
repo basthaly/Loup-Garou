@@ -717,7 +717,12 @@
         undo = []; break;
       }
       case 'undo': if (undo.length) { S = JSON.parse(undo.pop()); resetUi(); toast('Dernière action annulée'); } break;
-      case 'reset': if (confirmReset()) { S = newState(); undo = []; } break;
+      case 'reset': {
+        const go = () => { S = newState(); undo = []; save(); render(); };
+        if (S.phase === 'setup' && !S.players.length) { go(); return; }
+        Ask.confirm('Recommencer une nouvelle partie ?', { text: 'La partie en cours sera effacée.', ok: 'Recommencer', danger: true }).then((y) => { if (y) go(); });
+        return;
+      }
       case 'suivi': ui.showSuivi = !ui.showSuivi; break;
       case 'menu': ui.menu = ui.menu === id ? null : id; break;
       case 'm-dead': { snap(); const d = kill(id, 'mj'); log(`Correction : ${deadLine(d)} marqué mort.`); ui.menu = null; break; }
@@ -726,7 +731,7 @@
       case 'm-captain': { snap(); const p = P(id); const on = !p.captain; for (const q of S.players) q.captain = false; p.captain = on; log(`Correction : ${on ? p.name + ' est Capitaine' : 'plus de Capitaine'}.`); break; }
       case 'm-charm': { snap(); const p = P(id); p.charmed = !p.charmed; break; }
       case 'm-wolf': { snap(); const p = P(id); p.infected = !p.infected; log(`Correction : ${p.name} ${p.infected ? 'devient loup' : 'n\'est plus loup'}.`); break; }
-      case 'm-note': { const p = P(id); const n = window.prompt(`Note sur ${p.name} (visible seulement par toi)`, p.note || ''); if (n !== null) { snap(); p.note = n.trim(); } break; }
+      case 'm-note': { const p = P(id); Ask.prompt(`Note sur ${p.name}`, p.note || '', { text: 'Visible seulement par toi.', ok: 'Enregistrer' }).then((n) => { if (n !== null) { snap(); p.note = n.trim(); save(); render(); } }); return; }
       default: return;
     }
     save(); render();
@@ -738,7 +743,6 @@
     fetch(`/api/presets/${n}`).then((r) => r.json()).then((d) => { presetCache[n] = d.presets || []; render(); }).catch(() => { presetCache[n] = []; render(); });
   }
   function clearRoles() { for (const p of S.players) p.role = null; S.extra = []; }
-  function confirmReset() { return S.phase === 'setup' && !S.players.length ? true : window.confirm('Recommencer une nouvelle partie ? La partie en cours sera effacée.'); }
 
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-a]');

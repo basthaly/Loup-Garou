@@ -290,7 +290,7 @@
   }
   // Temps de parole : un trait discret au bas des vignettes, relatif à celui qui parle le plus aujourd'hui.
   let talkDay = null;
-  setInterval(() => {
+  function talkBars() {
     if (!view || !Media.talk) return;
     const dayKey = `${view.room.code}:${view.room.day}`;
     if (dayKey !== talkDay) { talkDay = dayKey; Media.talk.clear(); }
@@ -303,7 +303,8 @@
       el.firstElementChild.style.width = `${Math.round((ms / max) * 100)}%`;
       el.title = `Temps de parole : ${Math.round(ms / 1000)} s`;
     });
-  }, 1000);
+  }
+  setInterval(talkBars, 1000);
   let resizeT = null;
   window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { layoutGrid(); const dk = $app.querySelector('.dock'); Sky.dock(dk ? dk.offsetHeight : 0); }, 120); });
   function render() {
@@ -327,8 +328,9 @@
       Sky.set('night');
       Sky.amb('');
       updateThemeColor();
-      $app.innerHTML = homeHTML();
+      morph($app, homeHTML());
       Sky.dock(0);
+      modalSync();
       return;
     }
     document.body.dataset.theme = isDayCtx() ? 'day' : 'night';
@@ -341,7 +343,8 @@
     // Le panneau garde sa position de défilement d'un rendu à l'autre (sinon il remonte à chaque changement).
     const keep = [...$app.querySelectorAll('.drawer')].map((d) => [d.classList.contains('sheet'), d.scrollTop]);
     const opened = [...$app.querySelectorAll('details[open]')].map((d) => d.querySelector('summary').textContent);
-    $app.innerHTML = view.room.phase === 'lobby' ? lobbyHTML() : gameHTML();
+    // Seul ce qui a changé est touché (focus, défilement, vidéos et images conservés).
+    morph($app, view.room.phase === 'lobby' ? lobbyHTML() : gameHTML());
     for (const [sheet, top] of keep) {
       const d = $app.querySelector(sheet ? '.drawer.sheet' : '.drawer:not(.sheet)');
       if (d && top) d.scrollTop = top;
@@ -351,7 +354,46 @@
     layoutGrid();
     const dk = $app.querySelector('.dock');
     Sky.dock(dk ? dk.offsetHeight : 0);
+    talkBars();
+    modalSync();
     fxCheck();
+  }
+
+  // Fenêtres maison (révélation de la carte, panneaux) : tant qu'une est ouverte, le reste de la page
+  // est inerte (ni clic, ni Tab, ni lecteur d'écran), le focus y entre, et revient au bouton d'origine
+  // à la fermeture. Les petites fenêtres non modales (musique, ordre de passage) gardent la page active.
+  let modalEl = null, modalBack = null;
+  const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  const descOf = (el) => (el && el.dataset && el.dataset.act ? `[data-act="${el.dataset.act}"]${el.dataset.id ? `[data-id="${el.dataset.id}"]` : ''}` : null);
+  function modalSync() {
+    // Panneau fermé (encore dans la page, hors écran) : rien de focalisable dedans.
+    $app.querySelectorAll('.drawer:not(.open)').forEach((d) => { d.inert = true; });
+    const all = $app.querySelectorAll('.reveal[aria-modal="true"], .drawer.open[aria-modal="true"]');
+    const m = all[all.length - 1] || null;
+    if (m) for (let n = m; n && n !== $app; n = n.parentElement) {
+      // (Le voile reste cliquable : un clic dessus ferme le panneau.)
+      for (const s of n.parentElement.children) if (s !== n && !s.classList.contains('scrim')) s.inert = true;
+    }
+    const opened = m && (!modalEl || !modalEl.isConnected || modalEl !== m);
+    if (opened) {
+      const ae = document.activeElement;
+      if (!modalEl || !modalEl.isConnected) modalBack = ae && ae !== document.body ? { el: ae, sel: descOf(ae) } : null;
+      modalEl = m;
+      if (!m.contains(ae)) {
+        const target = m.querySelector('[autofocus], .rv-ok, .primary, [data-act="drawer-close"]') || m.querySelector(FOCUSABLE);
+        if (target) target.focus({ preventScroll: true });
+        else { m.tabIndex = -1; m.focus({ preventScroll: true }); }
+      }
+    } else if (!m && modalEl) {
+      const old = modalEl; modalEl = null;
+      const b = modalBack; modalBack = null;
+      // (Le navigateur ne retire le focus d'un élément devenu inerte qu'au prochain affichage : on teste nous-mêmes.)
+      const ae = document.activeElement;
+      if (b && (!ae || ae === document.body || old.contains(ae) || !ae.isConnected || ae.closest('[inert]'))) {
+        const el = b.el && b.el.isConnected ? b.el : (b.sel ? $app.querySelector(b.sel) : null);
+        if (el) el.focus({ preventScroll: true });
+      }
+    }
   }
 
   // Petites animations sur les vignettes, déclenchées par ce que CE joueur vient d'apprendre (fx.js).
@@ -665,7 +707,7 @@
     const s = view.room.settings, host = view.me.isHost, r = view.room;
     const dis = host ? '' : 'disabled';
     const choice = (on, attrs, title, desc) => `<label class="choice ${on ? 'on' : ''}"><input type="radio" ${attrs} ${on ? 'checked' : ''} ${dis}>
-      <span><span style="display:block;font-weight:600">${title}</span>${desc ? `<span class="muted" style="font-size:14px">${desc}</span>` : ''}</span></label>`;
+      <span><span style="display:block;font-weight:600">${title}</span>${desc ? `<span class="muted" style="font-size:.875rem">${desc}</span>` : ''}</span></label>`;
     const sel = (key, label, opts) => `<div class="row" style="justify-content:space-between"><label for="f-${key}">${label}</label>
       <select id="f-${key}" data-set="${key}" style="width:auto" ${dis}>${opts.map(([v, l]) => `<option value="${v}" ${s[key] === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
     const check = (label, val, path) => `<label class="check"><input type="checkbox" data-set="${path}" ${val ? 'checked' : ''} ${dis}> ${label}</label>`;
@@ -742,7 +784,7 @@
       const list = Object.entries(ROLES).filter(([, d]) => d.ext === e).map(([key, d]) => {
         const k = compo[key] || 0;
         const voteMode = s.distribution === 'vote';
-        const ctrl = voteMode ? `<span class="muted" style="font-size:13px">${key === 'loup' || key === 'villageois' ? 'Automatique' : 'Soumis au vote'}</span>`
+        const ctrl = voteMode ? `<span class="muted" style="font-size:.8125rem">${key === 'loup' || key === 'villageois' ? 'Automatique' : 'Soumis au vote'}</span>`
           : host ? `<div class="stepper"><button data-act="compo" data-role="${key}" data-delta="-1" aria-label="Retirer ${esc(d.name)}">−</button><span>${k}</span><button data-act="compo" data-role="${key}" data-delta="1" aria-label="Ajouter ${esc(d.name)}">+</button></div>`
           : `<div class="stepper"><span>${k}</span></div>`;
         return `<div class="role ${k && !voteMode ? 'on' : ''}">${cardImg(key, 'role-art')}<div class="role-body">
@@ -1879,13 +1921,13 @@
       }
       case 'kick': {
         const p = P(el.dataset.id);
-        if (p && confirm(`Exclure ${p.name} ?`)) send('kick', { id: p.id });
+        if (p) Ask.confirm(`Exclure ${p.name} ?`, { ok: 'Exclure', danger: true }).then((y) => { if (y) send('kick', { id: p.id }); });
         break;
       }
       case 'copy': {
         const link = el.dataset.link;
         if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(link).then(() => toast('Lien copié !'));
-        else prompt('Copie ce lien :', link);
+        else Ask.show('Copie ce lien', link);
         break;
       }
       case 'leave':
@@ -1898,7 +1940,7 @@
       case 'start': send('start'); break;
       case 'control': send('control'); break;
       case 'restart': send('restart'); break;
-      case 'abort': if (confirm('Arrêter la partie et revenir au salon ?')) send('abort'); break;
+      case 'abort': Ask.confirm('Arrêter la partie ?', { text: 'Tout le monde revient au salon ; la partie en cours est perdue.', ok: 'Arrêter', danger: true }).then((y) => { if (y) send('abort'); }); break;
       case 'ready': send('act', {}); break;
       case 'unready': send('act', { ready: false }); break;
       case 'lean-clear': send('act', { lean: null }); break;
@@ -1923,7 +1965,7 @@
       }
       case 'giveHost': {
         const p = P(el.dataset.id);
-        if (p && confirm(`Donner le rôle d'hôte à ${p.name} ?`)) send('giveHost', { id: p.id });
+        if (p) Ask.confirm(`Donner le rôle d'hôte à ${p.name} ?`, { text: 'Tu ne pourras plus lancer ni régler la partie.', ok: 'Donner' }).then((y) => { if (y) send('giveHost', { id: p.id }); });
         break;
       }
       case 'help':
@@ -2038,8 +2080,16 @@
     send('settings', patch);
   });
 
+  // Échap ferme la fenêtre du dessus, une à la fois (une fenêtre <dialog> d'Ask gère la sienne).
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && (drawerOpen || helpOpen)) { drawerOpen = false; helpOpen = false; render(); }
+    if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (helpOpen) helpOpen = false;
+    else if (drawerOpen) drawerOpen = false;
+    else if (ambOpen) ambOpen = false;
+    else if (stepsOpen) stepsOpen = false;
+    else return;
+    e.preventDefault();
+    render();
   });
   $app.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.target.id === 'f-name' || e.target.id === 'f-code')) {

@@ -60,11 +60,11 @@
     catch (e) { $('out').select(); document.execCommand('copy'); $('copied').textContent = 'Sélectionné : Ctrl+C si besoin'; }
     setTimeout(() => { $('copied').textContent = ''; }, 2500);
   };
-  $('reset').onclick = () => { if (confirm('Revenir aux valeurs du jeu ?')) { M.reset(); strips(); } };
+  $('reset').onclick = () => Ask.confirm('Revenir aux valeurs du jeu ?', { text: 'Tes réglages de mixage seront remplacés.', ok: 'Réinitialiser', danger: true }).then((y) => { if (y) { M.reset(); strips(); } });
   $('apply').onclick = () => {
     const txt = $('in').value;
     const j = txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1);
-    try { M.load(JSON.parse(j)); strips(); $('in').value = ''; } catch (e) { alert('Texte non reconnu : colle le bloc copié avec « Copier les valeurs ».'); }
+    try { M.load(JSON.parse(j)); strips(); $('in').value = ''; } catch (e) { Ask.alert('Texte non reconnu', { text: 'Colle le bloc copié avec « Copier les valeurs ».' }); }
   };
 
   // Niveaux en direct (dBFS, avant le volume d'écoute).
